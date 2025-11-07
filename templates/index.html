@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>네이버 맛집 검색 서비스</title>
+    <!-- 네이버 스타일 및 기본 폰트 적용 -->
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "맑은 고딕", helvetica, "Apple SD Gothic Neo", sans-serif;
+            background-color: #fff; /* 네이버처럼 배경은 흰색 */
+            color: #222;
+        }
+        a { text-decoration: none; color: #000; }
+        
+        /* 메인 검색 영역 컨테이너 */
+        .search-area {
+            padding: 30px 0;
+            border-bottom: 1px solid #f2f2f2;
+            background-color: #fff;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .search-wrap {
+            width: 700px;
+            margin: 0 auto;
+            text-align: center;
+        }
+        .logo {
+            font-size: 2.5rem;
+            font-weight: 800;
+            color: #03c75a; /* 네이버 그린 */
+            margin-bottom: 20px;
+            letter-spacing: -1px;
+        }
+        
+        /* 검색 입력창 디자인 (네이버 검색창 형태) */
+        .search-form {
+            position: relative;
+            display: flex;
+            border: 2px solid #03c75a;
+            height: 52px;
+        }
+        #keyword {
+            flex-grow: 1;
+            border: none;
+            outline: none;
+            padding: 0 15px;
+            font-size: 1rem;
+            font-weight: bold;
+            line-height: 52px;
+        }
+        .search-btn {
+            width: 52px;
+            background-color: #03c75a;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-size: 1.2rem;
+            transition: background-color 0.2s;
+        }
+        .search-btn:hover {
+            background-color: #02b350;
+        }
+
+        /* 결과 리스트 영역 */
+        .results-area {
+            width: 700px;
+            margin: 20px auto;
+            padding: 10px 0;
+        }
+        .result-item {
+            padding: 20px 0;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .result-item:hover {
+            background-color: #fcfcfc;
+        }
+        .result-item-title {
+            font-size: 1.15rem;
+            font-weight: 500;
+            color: #03c75a; /* 제목을 네이버 링크색으로 설정 */
+            margin-bottom: 5px;
+        }
+        .result-item-desc {
+            font-size: 0.9rem;
+            color: #555;
+            margin-bottom: 10px;
+            line-height: 1.4;
+        }
+        .result-item-info {
+            font-size: 0.8rem;
+            color: #888;
+        }
+        .no-results {
+            text-align: center;
+            padding: 50px;
+            font-size: 1.1rem;
+            color: #888;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="search-area">
+        <div class="search-wrap">
+            <div class="logo">맛집 블로그 검색</div>
+            <form id="searchForm" class="search-form" onsubmit="handleSearch(event)">
+                <input type="text" id="keyword" placeholder="검색어를 입력하세요 (예: 강남역 파스타)" required>
+                <button type="submit" class="search-btn">
+                    <!-- 검색 아이콘 대신 돋보기 이모지 사용 -->
+                    <span style="font-size: 1rem;">🔍</span> 
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="results-area" id="resultsArea">
+        <div class="no-results">검색어를 입력하고 맛집 블로그를 찾아보세요!</div>
+    </div>
+
+    <!-- JavaScript for AJAX -->
+    <script>
+        // 검색 폼 제출 처리 함수
+        function handleSearch(event) {
+            event.preventDefault(); // 페이지 새로고침 방지
+            const keyword = document.getElementById('keyword').value;
+            const resultsArea = document.getElementById('resultsArea');
+            
+            // 검색 시작 시 로딩 메시지 표시
+            resultsArea.innerHTML = '<div class="no-results">검색 중... 잠시만 기다려주세요.</div>';
+
+            fetch(`/search?keyword=${encodeURIComponent(keyword)}`)
+                .then(response => response.json())
+                .then(data => {
+                    renderResults(data);
+                })
+                .catch(error => {
+                    console.error('검색 중 오류 발생:', error);
+                    resultsArea.innerHTML = '<div class="no-results" style="color: red;">오류 발생: API 설정이나 네트워크를 확인해주세요.</div>';
+                });
+        }
+
+        // 검색 결과를 화면에 렌더링하는 함수
+        function renderResults(data) {
+            const resultsArea = document.getElementById('resultsArea');
+            resultsArea.innerHTML = ''; // 기존 결과 지우기
+
+            if (data.error) {
+                // API 키가 잘못되었을 경우 401 Unauthorized 오류가 발생할 수 있습니다.
+                let errorMessage = data.error;
+                if (data.code && data.code === 401) {
+                    errorMessage = "API 인증 오류(401): app.py 파일의 CLIENT_ID와 CLIENT_SECRET을 확인해주세요.";
+                }
+                resultsArea.innerHTML = `<div class="no-results" style="color: red;">[API 오류] ${errorMessage}</div>`;
+                return;
+            }
+
+            const items = data.items;
+
+            if (items && items.length > 0) {
+                items.forEach(item => {
+                    // postdate (YYYYMMDD)를 YYYY.MM.DD 형식으로 포맷
+                    const formattedDate = item.postdate.slice(0, 4) + '.' + item.postdate.slice(4, 6) + '.' + item.postdate.slice(6, 8);
+                    
+                    const resultHtml = `
+                        <a href="${item.link}" target="_blank" class="result-item">
+                            <div class="result-item-title">${item.title}</div>
+                            <div class="result-item-desc">${item.description}</div>
+                            <div class="result-item-info">
+                                작성자: ${item.bloggername} | 작성일: ${formattedDate}
+                            </div>
+                        </a>
+                    `;
+                    resultsArea.innerHTML += resultHtml;
+                });
+            } else {
+                resultsArea.innerHTML = '<div class="no-results">검색 결과가 없습니다. 다른 검색어로 시도해 보세요.</div>';
+            }
+        }
+    </script>
+</body>
+</html>
