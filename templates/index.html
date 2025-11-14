@@ -3,8 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>네이버 맛집 검색 서비스</title>
-    <!-- 네이버 스타일 및 기본 폰트 적용 -->
+    <title>맛집 검색 & 개인 블로그 서비스</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
@@ -14,17 +13,54 @@
         }
         a { text-decoration: none; color: #000; }
         
-        /* 메인 검색 영역 컨테이너 */
-        .search-area {
-            padding: 30px 0;
+        /* === 공통 네비게이션 영역 (추가/수정) === */
+        .header-nav {
+            padding: 15px 0;
             border-bottom: 1px solid #f2f2f2;
             background-color: #fff;
             box-shadow: 0 1px 3px rgba(0,0,0,0.05);
         }
+        .header-nav-wrap {
+            width: 700px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .app-logo {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #03c75a;
+        }
+        .nav-links a {
+            padding: 8px 15px;
+            margin-left: 10px;
+            font-size: 1rem;
+            font-weight: 500;
+            color: #555;
+            transition: color 0.2s, background-color 0.2s;
+            border-radius: 4px;
+        }
+        .nav-links a:hover {
+            color: #03c75a;
+            background-color: #f8f8f8;
+        }
+        .nav-links .active {
+            color: #03c75a;
+            border-bottom: 2px solid #03c75a;
+            background-color: #fcfcfc;
+        }
+        
+        /* 메인 검색 영역 컨테이너 */
+        .search-area {
+            padding: 30px 0;
+            background-color: #fff;
+            position: relative; 
+            text-align: center;
+        }
         .search-wrap {
             width: 700px;
             margin: 0 auto;
-            text-align: center;
         }
         .logo {
             font-size: 2.5rem;
@@ -70,6 +106,7 @@
             padding: 10px 0;
         }
         .result-item {
+            display: block;
             padding: 20px 0;
             border-bottom: 1px solid #eee;
             cursor: pointer;
@@ -103,6 +140,18 @@
     </style>
 </head>
 <body>
+    
+    <!-- 통합 네비게이션 헤더 -->
+    <div class="header-nav">
+        <div class="header-nav-wrap">
+            <a href="/" class="app-logo">Flask Web App</a>
+            <div class="nav-links">
+                <a href="/" class="active">🔍 검색 홈</a>
+                <a href="/ranking">🏆 랭킹</a>
+                <a href="/blog">✍️ 블로그</a>
+            </div>
+        </div>
+    </div>
 
     <div class="search-area">
         <div class="search-wrap">
@@ -110,7 +159,6 @@
             <form id="searchForm" class="search-form" onsubmit="handleSearch(event)">
                 <input type="text" id="keyword" placeholder="검색어를 입력하세요 (예: 강남역 파스타)" required>
                 <button type="submit" class="search-btn">
-                    <!-- 검색 아이콘 대신 돋보기 이모지 사용 -->
                     <span style="font-size: 1rem;">🔍</span> 
                 </button>
             </form>
@@ -121,7 +169,6 @@
         <div class="no-results">검색어를 입력하고 맛집 블로그를 찾아보세요!</div>
     </div>
 
-    <!-- JavaScript for AJAX -->
     <script>
         // 검색 폼 제출 처리 함수
         function handleSearch(event) {
@@ -133,13 +180,34 @@
             resultsArea.innerHTML = '<div class="no-results">검색 중... 잠시만 기다려주세요.</div>';
 
             fetch(`/search?keyword=${encodeURIComponent(keyword)}`)
-                .then(response => response.json())
+                .then(response => {
+                    if (!response.ok) {
+                        return response.json().then(errorData => {
+                            throw new Error(JSON.stringify(errorData));
+                        });
+                    }
+                    return response.json();
+                })
                 .then(data => {
                     renderResults(data);
                 })
                 .catch(error => {
                     console.error('검색 중 오류 발생:', error);
-                    resultsArea.innerHTML = '<div class="no-results" style="color: red;">오류 발생: API 설정이나 네트워크를 확인해주세요.</div>';
+                    let errorMessage = "네트워크 오류 또는 서버 응답 문제";
+                    try {
+                        const errorData = JSON.parse(error.message);
+                        if (errorData.code === 401) {
+                            errorMessage = "API 인증 오류(401): app.py 파일의 CLIENT_ID와 CLIENT_SECRET을 확인해주세요.";
+                        } else if (errorData.error) {
+                            errorMessage = `[API 오류] ${errorData.error}`;
+                        } else {
+                            errorMessage = `[API 오류] ${error.message}`;
+                        }
+                    } catch (e) {
+                        errorMessage = `검색 중 알 수 없는 오류 발생: ${error.message}`;
+                    }
+
+                    resultsArea.innerHTML = `<div class="no-results" style="color: red;">${errorMessage}</div>`;
                 });
         }
 
@@ -147,16 +215,6 @@
         function renderResults(data) {
             const resultsArea = document.getElementById('resultsArea');
             resultsArea.innerHTML = ''; // 기존 결과 지우기
-
-            if (data.error) {
-                // API 키가 잘못되었을 경우 401 Unauthorized 오류가 발생할 수 있습니다.
-                let errorMessage = data.error;
-                if (data.code && data.code === 401) {
-                    errorMessage = "API 인증 오류(401): app.py 파일의 CLIENT_ID와 CLIENT_SECRET을 확인해주세요.";
-                }
-                resultsArea.innerHTML = `<div class="no-results" style="color: red;">[API 오류] ${errorMessage}</div>`;
-                return;
-            }
 
             const items = data.items;
 

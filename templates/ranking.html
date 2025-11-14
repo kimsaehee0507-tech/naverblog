@@ -1,0 +1,30 @@
+<div class="space-y-4">
+{% if rankings %}
+    {% for rank_data in rankings %}
+    <div class="flex items-center p-3 border border-gray-100 rounded-lg hover:bg-gray-50 transition duration-150">
+        <!-- 순위 표시 -->
+        <div class="w-10 text-center font-bold text-xl 
+            {% if rank_data.rank == 1 %} text-red-600
+            {% elif rank_data.rank == 2 %} text-orange-500
+            {% elif rank_data.rank == 3 %} text-yellow-500
+            {% else %} text-gray-500
+            {% endif %}">
+            {{ rank_data.rank }}
+        </div>
+        
+        <!-- 키워드 및 카운트 -->
+        <div class="flex-grow ml-4">
+            <span class="text-lg font-medium text-gray-800">{{ rank_data.keyword }}</span>
+        </div>
+        
+        <div class="text-right text-sm text-gray-400">
+            검색 횟수: <span class="font-semibold text-indigo-600">{{ rank_data.count }}</span>회
+        </div>
+    </div>
+    {% endfor %}
+{% else %}
+    <div class="text-center py-10 text-gray-500">
+        아직 검색 기록이 없습니다. 메인 페이지에서 검색을 시작해 보세요!
+    </div>
+{% endif %}
+</div>
