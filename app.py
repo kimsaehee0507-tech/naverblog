@@ -209,23 +209,26 @@ def get_melon_chart_data():
 
 # === 라우팅 및 비즈니스 로직 ===
 
+# 1) 서비스 홈: 루트('/')에서 index.html 보여주기
 @app.route('/')
+def home():
+    """서비스 홈 페이지 (카드 3개 있는 화면)"""
+    return render_template('index.html')
+
+# 2) 멜론 차트: /melon에서만 열리게
 @app.route('/melon')
 def melon_chart():
-    """메인 페이지로 Melon 차트를 렌더링하고 스크래핑 함수를 호출합니다."""
+    """멜론 차트 페이지"""
     chart_data = get_melon_chart_data()
-    # chart_data가 비어있다면 오류 메시지를 띄웁니다.
     if not chart_data:
         flash('멜론 차트 데이터를 가져오는 데 실패했습니다. 서버가 요청을 차단했을 수 있습니다.', 'error')
-    
     return render_template('melon.html', chart=chart_data)
 
-
+# (선택) /index 로 들어와도 홈으로 돌려보내고 싶으면
 @app.route('/index')
-def home():
-    """기존 메인 검색 페이지를 /index 경로로 렌더링합니다."""
-    # NOTE: 'index.html' 템플릿 파일이 필요합니다.
-    return render_template('index.html')
+def home_redirect():
+    return redirect(url_for('home'))
+
 
 @app.route('/ranking')
 def ranking():
